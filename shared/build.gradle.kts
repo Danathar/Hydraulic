@@ -66,15 +66,23 @@ dependencies {
     testImplementation(libs.mojava)
     testImplementation(libs.geyser.api)
     testRuntimeOnly(libs.junit.launcher)
+    // Only read, to scan the test mod's GeckoLib entity against.
+    testRuntimeOnly(libs.fabric.geckolib) {
+        isTransitive = false
+    }
 }
 
 tasks.test {
     useJUnitPlatform()
-    // The test mod is scanned the way a mod's jar would be, from its compiled classes.
+    // The test mod is scanned the way a mod's jar would be, from its compiled classes and its resources.
     val testMod = project(":test").layout.buildDirectory.dir("classes/java/main")
+    val testModResources = project(":test").layout.projectDirectory.dir("src/main/resources")
     dependsOn(":test:compileJava")
     inputs.dir(testMod)
-    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dhydraulic.test.mod=" + testMod.get().asFile.absolutePath) })
+    inputs.dir(testModResources)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dhydraulic.test.mod=" + listOf(testMod.get(), testModResources).joinToString(File.pathSeparator) { it.asFile.absolutePath })
+    })
 }
 
 // Vanilla's entity models are only in the client jar, so they are read at build time and shipped for mods that reuse them.

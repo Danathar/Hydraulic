@@ -4,6 +4,9 @@ plugins {
 
 val modId = project.property("mod_id") as String
 
+// Minecraft ships a newer one; the pack converter would otherwise bundle an outdated copy.
+provided("commons-io", "commons-io")
+
 architectury {
     platformSetupLoomIde()
     fabric()

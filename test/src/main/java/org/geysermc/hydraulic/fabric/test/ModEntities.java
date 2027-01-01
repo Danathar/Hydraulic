@@ -12,6 +12,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.geysermc.hydraulic.fabric.test.entity.Critter;
 import org.geysermc.hydraulic.fabric.test.entity.Golem;
+import org.geysermc.hydraulic.fabric.test.entity.Puppet;
 
 public class ModEntities {
     public static final ResourceKey<EntityType<?>> CRITTER_KEY = key("critter");
@@ -22,6 +23,10 @@ public class ModEntities {
     public static final EntityType<Golem> GOLEM = Registry.register(BuiltInRegistries.ENTITY_TYPE, GOLEM_KEY,
             EntityType.Builder.of(Golem::new, MobCategory.CREATURE).sized(0.8F, 1.6F).build(GOLEM_KEY));
 
+    public static final ResourceKey<EntityType<?>> PUPPET_KEY = key("puppet");
+    public static final EntityType<Puppet> PUPPET = Registry.register(BuiltInRegistries.ENTITY_TYPE, PUPPET_KEY,
+            EntityType.Builder.of(Puppet::new, MobCategory.CREATURE).sized(0.8F, 1.75F).build(PUPPET_KEY));
+
     private static ResourceKey<EntityType<?>> key(String name) {
         return ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(HydraulicTestMod.MOD_ID, name));
     }
@@ -29,5 +34,6 @@ public class ModEntities {
     public static void init() {
         FabricDefaultAttributeRegistry.register(CRITTER, Mob.createMobAttributes().add(Attributes.MOVEMENT_SPEED, 0.25));
         FabricDefaultAttributeRegistry.register(GOLEM, Mob.createMobAttributes().add(Attributes.MOVEMENT_SPEED, 0.2));
+        FabricDefaultAttributeRegistry.register(PUPPET, Mob.createMobAttributes());
     }
 }

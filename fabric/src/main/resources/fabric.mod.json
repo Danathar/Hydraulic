@@ -11,7 +11,7 @@
     "homepage": "https://geysermc.org/",
     "sources": "https://github.com/GeyserMC/Hydraulic"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "icon": "assets/hydraulic/logo.png",
   "environment": "*",
   "entrypoints": {

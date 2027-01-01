@@ -9,7 +9,7 @@
 
 # Hydraulic
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/613163671870242838.svg?color=%237289da&label=discord)](https://discord.gg/geysermc)
 
 Hydraulic is a companion to Geyser which allows for Bedrock players to join modded Minecraft: Java Edition servers. 
@@ -70,4 +70,6 @@ Hydraulic is the work of [GeyserMC](https://github.com/GeyserMC), [CubeCraft Gam
 
 ## License
 
-This fork keeps upstream's [MIT License](LICENSE) and copyright notice.
+This fork, created on 2027-01-01, is licensed under the [GNU General Public License v3.0](LICENSE).
+
+It incorporates code from [`GeyserMC/Hydraulic`](https://github.com/GeyserMC/Hydraulic), Copyright (c) 2019-2026 GeyserMC, released under the MIT License. That code remains under MIT; its licence text and copyright notice are preserved in [LICENSE.MIT](LICENSE.MIT) as the MIT licence requires. The combined work - upstream code together with this fork's changes - is distributed under GPL-3.0.

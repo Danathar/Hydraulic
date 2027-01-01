@@ -7,8 +7,15 @@ required_checks:
 required_approving_reviews: 0
 tiers:
   standard:
-    applies_to: pull requests that are not outreach
+    applies_to: pull requests not covered by another tier
     merge: auto-merged by Hive once required checks pass
+  protected_paths:
+    applies_to: pull requests that change any of these paths
+    paths:
+      - ".github/rulesets/**"
+      - ".github/CODEOWNERS"
+      - "LICENSE*"
+    merge: merged by a person, not auto-merged by Hive
   outreach:
     applies_to: outreach pull requests
     merge: held for a human

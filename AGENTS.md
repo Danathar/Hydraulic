@@ -6,6 +6,7 @@ Hydraulic is a server-side mod that works with Geyser so Bedrock players can joi
 
 - File issues and open pull requests in `Danathar/Hydraulic` only, never in `GeyserMC/Hydraulic`. Pass `--repo Danathar/Hydraulic` to `gh`.
 - The default branch is `master`.
+- Hive does not auto-merge pull requests that change `.github/rulesets/**`, `.github/CODEOWNERS` or `LICENSE*`; a person merges them.
 
 ## Layout
 

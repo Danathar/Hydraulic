@@ -9,11 +9,12 @@ As described in the [README](README.md#maintained-with-hive-acmm-l6), [Hive](htt
 ## Limits
 
 - The ruleset on `master` requires a pull request and a passing `build` check, and blocks force pushes and deletion of the branch.
-- No rule limits which files a pull request may change, including workflows and build scripts.
+- Hive does not auto-merge a pull request that changes `.github/rulesets/**`, `.github/CODEOWNERS` or `LICENSE*`; a person merges it. This restriction does not cover workflows or build scripts.
 
 ## Human review
 
 - Outreach pull requests are held for a human.
+- A person merges pull requests that change the paths listed above.
 - Other pull requests auto-merge once the required checks pass. No approving review is required, so a merged change may not have been read by a person.
 - A passing build does not mean a change was tested in the game.
 

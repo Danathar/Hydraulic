@@ -27,6 +27,12 @@ tasks {
     }
 
     named<Jar>("mergeShadowAndJarJar") {
+        // The generated models are not in the other jars when those were packed before datagen ran, as in a clean checkout.
+        dependsOn(named("runDatagen"))
+        from("src/main/generated") {
+            exclude(".cache/**")
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
         from (
             zipTree( shadowJar.map { it.outputs.files.singleFile } ).matching {
                 exclude("fabric.mod.json")

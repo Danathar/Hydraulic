@@ -4,13 +4,17 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
+import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
+import org.geysermc.pack.bedrock.resource.entity.cliententity.description.Scripts;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GeckoLibPackTest {
@@ -104,6 +108,15 @@ class GeckoLibPackTest {
         JsonObject states = controllers.getAsJsonObject("controller.animation.mod.beast.geckolib_0").getAsJsonObject("states");
         assertEquals(entity.states() - 1, states.getAsJsonObject("a").getAsJsonArray("animations").size());
         assertEquals("math.mod(query.property('mod:geckolib_0'), 2) == 1", states.getAsJsonObject("a").getAsJsonArray("transitions").get(0).getAsJsonObject().get("b").getAsString());
+    }
+
+    @Test
+    void clipsAreNotSmoothed() {
+        BedrockResourcePack pack = new BedrockResourcePack(Path.of("unused"));
+        GeckoLibPack.write(pack, entity(List.of()), List.of("textures/entity/beast"));
+        Scripts scripts = pack.clientEntities().get("entity/beast.entity.json").clientEntity().description().scripts();
+        assertNull(scripts.initialize());
+        assertNull(scripts.preAnimation());
     }
 
     @Test

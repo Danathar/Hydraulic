@@ -85,12 +85,12 @@ tasks {
     named<Jar>("mergeShadowAndJarJar") {
         from (
             zipTree( shadowJar.map { it.outputs.files.singleFile } ).matching {
-                exclude("LICENSE")
+                exclude("LICENSE", "LICENSE.MIT")
             },
             zipTree( jar.map { it.outputs.files.singleFile } ).matching {
                 include("META-INF/jars/**")
                 include("META-INF/jarjar/**")
-                include("LICENSE")
+                include("LICENSE", "LICENSE.MIT")
             }
         )
         archiveBaseName.set("${modId}-neoforge")

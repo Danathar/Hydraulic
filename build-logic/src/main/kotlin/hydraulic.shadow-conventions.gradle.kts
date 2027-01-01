@@ -8,7 +8,7 @@ plugins {
 tasks {
     named<Jar>("jar") {
         archiveClassifier.set("unshaded")
-        from(project.rootProject.file("LICENSE"))
+        from(project.rootProject.file("LICENSE"), project.rootProject.file("LICENSE.MIT"))
     }
     val shadowJar = named<ShadowJar>("shadowJar") {
         archiveBaseName.set(project.name)

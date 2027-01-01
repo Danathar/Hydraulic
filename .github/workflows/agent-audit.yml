@@ -25,7 +25,10 @@ jobs:
       - name: Report recent changes
         shell: bash
         run: |
-          log=$(git log --first-parent --since='7 days ago' \
+          # The range from master as it was a week ago also covers the commits
+          # inside pull requests merged since then, whatever their dates.
+          base=$(git rev-list -1 --first-parent --before='7 days ago' HEAD)
+          log=$(git log "${base:+$base..}HEAD" \
             --format='    %h  %cI%n      author: %an  committer: %cn%n      %s')
           {
             echo '## Changes on master in the last 7 days'

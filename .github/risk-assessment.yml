@@ -1,0 +1,16 @@
+# Description of current practice. No workflow or tool reads this file, and it
+# grants no permissions. Details: docs/risk-tiers.md
+version: 1
+branch: master
+required_checks:
+  - build
+required_approving_reviews: 0
+tiers:
+  standard:
+    applies_to: pull requests that are not outreach
+    merge: auto-merged by Hive once required checks pass
+  outreach:
+    applies_to: outreach pull requests
+    merge: held for a human
+not_covered_by_checks:
+  - appearance and behaviour on a Bedrock device

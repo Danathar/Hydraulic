@@ -15,7 +15,7 @@ indra {
         issues(true)
         scm(true)
     }
-    mitLicense()
+    gpl3OnlyLicense()
 
     javaVersions {
         target(25)

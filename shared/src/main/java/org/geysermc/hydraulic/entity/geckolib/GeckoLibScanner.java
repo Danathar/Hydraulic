@@ -6,10 +6,12 @@ import net.minecraft.resources.Identifier;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Summary;
+import org.geysermc.conduit.Trace;
 import org.geysermc.conduit.Value;
 import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.hydraulic.entity.animation.StateProperties;
 import org.geysermc.hydraulic.entity.animation.Values;
+import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntity.LiveRotation;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntity.Variants;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,13 +24,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Finds the geometry, texture and animations a GeckoLib renderer draws its entity with.
+ * Finds the geometry, texture and animations a GeckoLib renderer draws its entity with, and the bones it turns itself.
  */
 public final class GeckoLibScanner {
     private static final String GEO_ENTITY_RENDERER = "com/geckolib/renderer/GeoEntityRenderer";
@@ -38,6 +41,16 @@ public final class GeckoLibScanner {
     private static final String ADD_DATA = "addGeckolibData";
     private static final String GET_DATA = "getGeckolibData";
     private static final String GET_OR_DEFAULT_DATA = "getOrDefaultGeckolibData";
+    private static final String BONE_SNAPSHOT = "com/geckolib/animation/state/BoneSnapshot";
+    private static final String RENDER_STATE = "renderState";
+    private static final String IF_PRESENT = "ifPresent";
+    private static final String SET_ROTATION = "setRotation";
+    private static final List<String> SET_ROTATION_AXES = List.of("setRotX", "setRotY", "setRotZ");
+    private static final double DEGREES = Math.toDegrees(1);
+    // Stands for the bone an action passed to ifPresent is given
+    private static final Value BONE = new Value.Unknown("bone");
+    // What addRenderData is given as the partial tick
+    private static final Value PARTIAL_TICK = new Value.Parameter(3);
     // The render state a model's getters are given, which is also the entity once it has been rewritten
     private static final Value STATE = new Value.Parameter(0);
 
@@ -66,9 +79,10 @@ public final class GeckoLibScanner {
         Variants models = null;
         Variants textures = null;
         Identifier animations = null;
+        Map<Value, Value> tickets = Map.of();
         if (model instanceof Value.Constructed constructed) {
             Summary fields = vm.summarize(constructed);
-            Map<Value, Value> tickets = tickets(vm, constructed.className(), renderer.className());
+            tickets = tickets(vm, constructed.className(), renderer.className());
             models = variants(vm, returned(vm, constructed.className(), "getModelResource"), fields, context, tickets);
             textures = variants(vm, returned(vm, constructed.className(), "getTextureResource"), fields, context, tickets);
             // Clips are numbered from one animation file, so a baby's own animations are left for the default ones
@@ -105,7 +119,141 @@ public final class GeckoLibScanner {
         }
 
         logger.debug("GeckoLib renderer for {}: models={} textures={} animations={}", id, models.ids(), textures.ids(), animations);
-        return new GeckoLibEntity(id, geometries, models, textures, animation, heads(vm, renderer.className()));
+        return new GeckoLibEntity(id, geometries, models, textures, animation, GeckoLibEntity.Clip.of(animation), heads(vm, renderer.className()),
+                withinLimit(id, rotations(vm, id, renderer.className(), tickets, logger), models, textures, logger));
+    }
+
+    @NotNull
+    private static List<LiveRotation> withinLimit(@NotNull Identifier id, @NotNull List<LiveRotation> rotations, @NotNull Variants models,
+                                                  @NotNull Variants textures, @NotNull Logger logger) {
+        int free = StateProperties.LIMIT - GeckoLibEntity.CONTROLLERS - (models.selector() == null ? 0 : 1) - (textures.selector() == null ? 0 : 1);
+        if (rotations.size() <= free) {
+            return rotations;
+        }
+
+        logger.warn("{} turns its bones in {} ways but only {} can be sent to Bedrock, so some parts are left still", id, rotations.size(), free);
+        return List.copyOf(rotations.subList(0, free));
+    }
+
+    /**
+     * Reads the rotations a renderer sets on its bones from what it copied from the entity into the render state.
+     */
+    @NotNull
+    private static List<LiveRotation> rotations(@NotNull VirtualMachine vm, @NotNull Identifier id, @NotNull String rendererClass,
+                                                @NotNull Map<Value, Value> tickets, @NotNull Logger logger) {
+        Summary summary = vm.summarize(rendererClass, "adjustModelBonesForRender", null);
+        Map<String, Value[]> bones = new LinkedHashMap<>();
+        for (Summary.Invocation invocation : summary == null ? List.<Summary.Invocation>of() : summary.invocations()) {
+            if (!(invocation.call() instanceof Value.InstanceCall(String _, String method, Value receiver, List<Value> args))
+                    || !method.equals(IF_PRESENT) || args.isEmpty() || !(args.getLast() instanceof Value.Lambda action)
+                    || action.implOwner() == null || DEFAULT_ANIMATIONS.equals(action.implOwner())) {
+                continue;
+            }
+
+            // Either snapshots.ifPresent("bone", action) or snapshots.get("bone").ifPresent(action)
+            Value name = args.size() == 2 ? args.getFirst()
+                    : receiver instanceof Value.InstanceCall(String _, String _, Value _, List<Value> lookup) && lookup.size() == 1 ? lookup.getFirst() : null;
+            if (!(name instanceof Value.Literal(String bone))) {
+                continue;
+            }
+
+            Value[] set = rotation(vm, action);
+            if (set == null) {
+                logger.debug("Could not follow how {} turns {}, so it is left still", id, bone);
+                continue;
+            }
+
+            Value[] axes = bones.computeIfAbsent(bone, _ -> new Value[3]);
+            for (int axis = 0; axis < axes.length; axis++) {
+                if (set[axis] != null) {
+                    Value before = axes[axis] == null ? Value.literal(0f) : axes[axis];
+                    axes[axis] = invocation.condition() == null ? set[axis] : new Value.Conditional(invocation.condition(), set[axis], before);
+                }
+            }
+        }
+
+        List<LiveRotation> rotations = new ArrayList<>();
+        bones.forEach((bone, axes) -> {
+            for (int axis = 0; axis < axes.length; axis++) {
+                Value angle = axes[axis] == null ? null : angle(axes[axis], tickets);
+                if (angle != null) {
+                    // GeckoLib turns in radians, and the other way around x and y than the files it shares with Bedrock
+                    Value degrees = Value.literal(axis == 2 ? DEGREES : -DEGREES);
+                    rotations.add(new LiveRotation(bone, axis, new Value.Operation(Value.Operator.MULTIPLY, List.of(angle, degrees))));
+                } else if (axes[axis] != null) {
+                    logger.debug("Could not work out how {} turns {} from the entity, so it is left still: {}", id, bone, axes[axis]);
+                }
+            }
+        });
+
+        return rotations;
+    }
+
+    /**
+     * Reads the angles an action sets on the bone it is given.
+     *
+     * @return the angle set around each axis, null where there is none, or null if they depend on a branch
+     */
+    private static Value @Nullable [] rotation(@NotNull VirtualMachine vm, @NotNull Value.Lambda action) {
+        List<Value> arguments = new ArrayList<>(action.captures());
+        if (!action.implStatic()) {
+            if (arguments.isEmpty()) {
+                return null;
+            }
+
+            arguments.removeFirst();
+        }
+
+        arguments.add(BONE);
+        Trace trace = vm.trace(action.implOwner(), action.implMethod(), arguments);
+        Value[] axes = new Value[3];
+        for (Value.InstanceCall call : trace.calls()) {
+            int first = Math.max(SET_ROTATION_AXES.indexOf(call.methodName()), 0);
+            boolean turns = call.methodName().equals(SET_ROTATION) || SET_ROTATION_AXES.contains(call.methodName());
+            if (!turns || !BONE.equals(bone(call))) {
+                continue;
+            }
+
+            for (int i = 0; i < call.args().size(); i++) {
+                // A trace goes through every branch, so an axis set twice may only be set by one of them
+                if (axes[first + i] != null) {
+                    return null;
+                }
+
+                axes[first + i] = call.args().get(i);
+            }
+        }
+
+        return axes;
+    }
+
+    // The setters return the bone, so they may be chained
+    @NotNull
+    private static Value bone(@NotNull Value value) {
+        while (value instanceof Value.InstanceCall(String owner, String _, Value receiver, List<Value> _) && owner.equals(BONE_SNAPSHOT)) {
+            value = receiver;
+        }
+
+        return value;
+    }
+
+    /**
+     * Rewrites an angle read from the render state as one computed from the entity.
+     *
+     * @return the angle, or null if the server can't compute it
+     */
+    @Nullable
+    private static Value angle(@NotNull Value value, @NotNull Map<Value, Value> tickets) {
+        // The render pass reads GeckoLib data from its render state, so the two are treated as one
+        Value read = Values.map(value, node -> node instanceof Value.InstanceCall(String _, String name, Value pass, List<Value> args)
+                && STATE.equals(pass) && args.isEmpty() && name.equals(RENDER_STATE) ? STATE : node);
+        Value fromEntity = fromEntity(read, tickets);
+        if (fromEntity == null || Values.contains(fromEntity, node -> node instanceof Value.Unknown || node instanceof Value.This)) {
+            return null;
+        }
+
+        // Bones are posed at the latest tick, so interpolation lands on its end
+        return Values.map(fromEntity, node -> PARTIAL_TICK.equals(node) ? Value.literal(1f) : node);
     }
 
     @Nullable

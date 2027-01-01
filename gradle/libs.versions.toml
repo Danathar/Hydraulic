@@ -18,6 +18,7 @@ architectury-api = "23.2.3"
 junit = "5.13.4"
 mojava = "0.0.1-SNAPSHOT"
 geckolib = "5.5.7"
+fabric-geckolib = "5.6"
 
 # Fabric
 fabric-loader = "0.20.1"
@@ -61,6 +62,7 @@ architectury-api = { group = "dev.architectury", name = "architectury-fabric", v
 # Fabric
 fabric-loader = { group = "net.fabricmc", name = "fabric-loader", version.ref = "fabric-loader" }
 fabric-api = { group = "net.fabricmc.fabric-api", name = "fabric-api", version.ref = "fabric-api" }
+fabric-geckolib = { group = "com.geckolib", name = "geckolib-fabric-26.4.1", version.ref = "fabric-geckolib" }
 
 # NeoForge
 neoforge = { group = "net.neoforged", name = "neoforge", version.ref = "neoforge-version" }

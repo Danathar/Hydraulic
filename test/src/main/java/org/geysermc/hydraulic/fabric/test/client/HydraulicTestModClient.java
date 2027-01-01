@@ -14,5 +14,6 @@ public class HydraulicTestModClient implements ClientModInitializer {
 
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.CRITTER, context -> new CritterRenderer<>(context, CritterModel::new));
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.GOLEM, GolemRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.PUPPET, PuppetRenderer::new);
     }
 }

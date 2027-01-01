@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.entity.geckolib;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import net.minecraft.resources.Identifier;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.entity.ClientEntity;
@@ -53,8 +54,10 @@ public final class GeckoLibPack {
             animate.add(Map.of(name, "1"));
         }
 
-        if (names.containsKey("look_at")) {
-            animate.add(Map.of("look_at", "1"));
+        for (String always : List.of("look_at", "live")) {
+            if (names.containsKey(always)) {
+                animate.add(Map.of(always, "1"));
+            }
         }
 
         Map<String, String> geometries = new LinkedHashMap<>();
@@ -110,6 +113,18 @@ public final class GeckoLibPack {
     @NotNull
     public static String property(@NotNull Identifier id, @NotNull String name) {
         return id.getNamespace() + ":geckolib_" + name;
+    }
+
+    /**
+     * Gets the identifier of the entity property a live rotation's angle is sent in.
+     *
+     * @param id the entity type's identifier
+     * @param index the rotation's index in {@link GeckoLibEntity#rotations()}
+     * @return the property's identifier
+     */
+    @NotNull
+    static String rotationProperty(@NotNull Identifier id, int index) {
+        return property(id, "live_" + index);
     }
 
     // Writes a render controller picking the model and texture from what the server sends, unless there's only one of each
@@ -227,6 +242,32 @@ public final class GeckoLibPack {
             lookAt.addProperty("loop", true);
             lookAt.add("bones", bones);
             animations.add("animation." + name + ".look_at", lookAt);
+        }
+
+        if (!entity.rotations().isEmpty()) {
+            JsonObject bones = new JsonObject();
+            for (int i = 0; i < entity.rotations().size(); i++) {
+                GeckoLibEntity.LiveRotation rotation = entity.rotations().get(i);
+                String boneName = sanitizeBone(rotation.bone());
+                if (!bones.has(boneName)) {
+                    JsonArray still = new JsonArray();
+                    still.add(0);
+                    still.add(0);
+                    still.add(0);
+
+                    JsonObject bone = new JsonObject();
+                    bone.add("rotation", still);
+                    bones.add(boneName, bone);
+                }
+
+                bones.getAsJsonObject(boneName).getAsJsonArray("rotation")
+                        .set(rotation.axis(), new JsonPrimitive("query.property('" + rotationProperty(entity.id(), i) + "')"));
+            }
+
+            JsonObject live = new JsonObject();
+            live.addProperty("loop", true);
+            live.add("bones", bones);
+            animations.add("animation." + name + ".live", live);
         }
 
         JsonObject file = new JsonObject();

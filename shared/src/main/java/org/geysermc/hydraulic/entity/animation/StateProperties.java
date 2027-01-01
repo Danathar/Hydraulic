@@ -20,8 +20,10 @@ import java.util.Set;
  * server can evaluate each tick.
  */
 public final class StateProperties implements AnimationCompiler.StateResolver {
-    // Bedrock refuses entities with more properties than this.
-    private static final int LIMIT = 32;
+    /**
+     * Bedrock refuses entities with more properties than this.
+     */
+    public static final int LIMIT = 32;
 
     private static final Value STATE = new Value.Parameter(0);
     private static final Value EXTRACTED = new Value.Parameter(1);

@@ -34,5 +34,6 @@ public class LanguageGeneration extends FabricLanguageProvider {
 
         translationBuilder.add(ModEntities.CRITTER, "Critter");
         translationBuilder.add(ModEntities.GOLEM, "Golem");
+        translationBuilder.add(ModEntities.PUPPET, "Puppet");
     }
 }

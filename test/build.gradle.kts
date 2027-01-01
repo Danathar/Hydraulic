@@ -62,4 +62,5 @@ tasks.named("build") { dependsOn(tasks.named("runDatagen")) }
 dependencies {
     implementation(libs.fabric.loader)
     api(libs.fabric.api)
+    implementation(libs.fabric.geckolib)
 }

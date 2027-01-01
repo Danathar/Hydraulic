@@ -1,0 +1,69 @@
+# Keeps one "latest test build" download for this fork, so that a test server
+# can fetch the newest good build of master without a GitHub login.
+name: Publish test build
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [master]
+
+permissions: {}
+
+concurrency:
+  group: publish-test-build
+
+jobs:
+  publish:
+    # Only builds of code that is on master. A pull request build never gets here.
+    if: >-
+      github.repository == 'Danathar/Hydraulic' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      TAG: test-build
+    steps:
+      - name: Download the jars of that build
+        run: |
+          gh run download "$RUN_ID" -n hydraulic-fabric -n hydraulic-test-mod-fabric -D in
+          mkdir out
+          find in -name '*.jar' -exec mv -t out {} +
+          test -s out/hydraulic-fabric.jar
+          test -s out/hydraulic-test-mod-fabric.jar
+
+      - name: Describe the build
+        working-directory: out
+        run: |
+          jq -n --arg commit "$COMMIT" --arg run "$RUN_ID" \
+            --arg main "$(sha256sum hydraulic-fabric.jar | cut -d' ' -f1)" \
+            --arg test "$(sha256sum hydraulic-test-mod-fabric.jar | cut -d' ' -f1)" \
+            '{commit: $commit, run: $run, sha256: {"hydraulic-fabric.jar": $main, "hydraulic-test-mod-fabric.jar": $test}}' \
+            | tee build.json
+
+      - name: Replace the download
+        run: |
+          cat > notes.md <<NOTES
+          The newest good build of this fork's \`master\` branch, replaced on every build. It is for testing, not a release. Official Hydraulic builds come from [GeyserMC](https://github.com/GeyserMC/Hydraulic).
+
+          Built from commit $COMMIT by https://github.com/$GH_REPO/actions/runs/$RUN_ID
+          NOTES
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$COMMIT" -F force=true > /dev/null
+            gh release edit "$TAG" --prerelease --title "Latest test build" --notes-file notes.md
+          else
+            gh release create "$TAG" --target "$COMMIT" --prerelease --title "Latest test build" --notes-file notes.md
+          fi
+          # build.json goes last: until it is replaced, its checksums do not match
+          # the new jars, and a server that checks them waits for the next try.
+          gh release upload "$TAG" out/hydraulic-fabric.jar out/hydraulic-test-mod-fabric.jar --clobber
+          gh release upload "$TAG" out/build.json --clobber

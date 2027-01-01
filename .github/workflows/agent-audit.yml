@@ -1,0 +1,38 @@
+name: Audit trail
+
+# Writes the commits that reached master in the last seven days to the run
+# summary. It lists every author, human or agent, and judges nothing.
+on:
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout history
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Report recent changes
+        shell: bash
+        run: |
+          log=$(git log --first-parent --since='7 days ago' \
+            --format='    %h  %cI%n      author: %an  committer: %cn%n      %s')
+          {
+            echo '## Changes on master in the last 7 days'
+            echo
+            if [ -n "$log" ]; then
+              printf '%s\n' "$log"
+            else
+              echo 'No commits.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

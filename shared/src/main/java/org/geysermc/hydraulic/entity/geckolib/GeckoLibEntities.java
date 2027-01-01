@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.entity.geckolib;
 
 import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
+import org.geysermc.geyser.api.entity.property.type.GeyserFloatEntityProperty;
 import org.geysermc.geyser.api.entity.property.type.GeyserIntEntityProperty;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntityPropertiesEvent;
@@ -90,6 +91,15 @@ public final class GeckoLibEntities {
                 );
 
                 sync.addProperty(entity.id(), property, animator.slot(slot));
+            }
+
+            for (int i = 0; i < entity.rotations().size(); i++) {
+                GeyserFloatEntityProperty property = event.registerFloatProperty(
+                        id, Identifier.of(GeckoLibPack.rotationProperty(entity.id(), i)),
+                        PropertySync.MIN, PropertySync.MAX, 0f
+                );
+
+                sync.addProperty(entity.id(), property, entity.rotations().get(i).angle());
             }
 
             choice(event, sync, entity, "model", entity.models());

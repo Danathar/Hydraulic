@@ -97,7 +97,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
         } else if (itemModel instanceof SelectItemModel selectModel) { // See if we can actually do select models here
             handleModel(context, selectModel.fallback(), itemLocation);
         } else if (itemModel instanceof ConditionItemModel conditionModel) {
-            handleModel(context, conditionModel.onTrue(), itemLocation);
+            handleModel(context, ItemIcons.atRest(conditionModel), itemLocation);
         } else if (itemModel instanceof CompositeItemModel compositeModel) { // TODO: See if we can stitch together item models, for now this will use just the first model
             List<ItemModel> models = compositeModel.models();
             if (!models.isEmpty()) {

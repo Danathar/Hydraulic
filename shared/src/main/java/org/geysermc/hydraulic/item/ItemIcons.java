@@ -2,6 +2,8 @@ package org.geysermc.hydraulic.item;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import team.unnamed.creative.item.ConditionItemModel;
+import team.unnamed.creative.item.ItemModel;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -47,6 +49,17 @@ final class ItemIcons {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /**
+     * Picks the branch of a condition to make the icon from. The icon can't change, so it shows the item at rest:
+     * not in use, not broken and without an extra component.
+     *
+     * @param condition the conditional item model
+     * @return the model for when the condition doesn't hold
+     */
+    static @NotNull ItemModel atRest(@NotNull ConditionItemModel condition) {
+        return condition.onFalse();
     }
 
     // Multiplies the layer by the tint and composites it over what's below (straight alpha, as PNGs store it), as Java renders item layers.

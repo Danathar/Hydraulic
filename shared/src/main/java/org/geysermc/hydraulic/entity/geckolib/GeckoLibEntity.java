@@ -22,10 +22,11 @@ import java.util.Map;
  * @param animations the entity's animation file, empty if it has none
  * @param clips the animations in that file, in order
  * @param heads the bones its renderer turns to face where the entity looks
+ * @param rotations the bones its renderer turns by values read from the entity, rather than by playing an animation
  */
 public record GeckoLibEntity(@NotNull Identifier id, @NotNull List<JsonObject> geometries, @NotNull Variants models,
                              @NotNull Variants textures, @NotNull JsonObject animations, @NotNull List<Clip> clips,
-                             @NotNull List<String> heads
+                             @NotNull List<String> heads, @NotNull List<LiveRotation> rotations
 ) {
     static final int CONTROLLERS = 2;
     static final String ANIMATIONS = "animations";
@@ -42,7 +43,7 @@ public record GeckoLibEntity(@NotNull Identifier id, @NotNull List<JsonObject> g
      */
     public GeckoLibEntity(@NotNull Identifier id, @NotNull List<JsonObject> geometries, @NotNull Variants models,
                           @NotNull Variants textures, @NotNull JsonObject animations, @NotNull List<String> heads) {
-        this(id, geometries, models, textures, animations, Clip.of(animations), heads);
+        this(id, geometries, models, textures, animations, Clip.of(animations), heads, List.of());
     }
 
     /**
@@ -69,6 +70,16 @@ public record GeckoLibEntity(@NotNull Identifier id, @NotNull List<JsonObject> g
         public Variants {
             ids = List.copyOf(ids);
         }
+    }
+
+    /**
+     * A rotation a renderer gives a bone as it is drawn, worked out from the entity each tick.
+     *
+     * @param bone the bone's name in the geo file
+     * @param axis the axis it turns around, zero to two for x to z
+     * @param angle computes the angle from the entity, in degrees and in the direction Bedrock turns
+     */
+    public record LiveRotation(@NotNull String bone, int axis, @NotNull Value angle) {
     }
 
     /**

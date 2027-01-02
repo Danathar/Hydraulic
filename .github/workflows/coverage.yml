@@ -1,8 +1,9 @@
 name: Coverage
 
 # Runs the unit tests of the shared module with JaCoCo and fails when line
-# coverage falls below the floor. JaCoCo is added by an init script written
-# here, so the Gradle build files stay as they are.
+# coverage falls below the floor in .coverage-thresholds.json, or when that
+# floor has fallen behind. JaCoCo is added by an init script written here, so
+# the Gradle build files stay as they are.
 on:
   pull_request:
   push:
@@ -21,9 +22,6 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # A floor against large losses, not a target. Raise it as tests are added.
-      MINIMUM_LINE_COVERAGE: '0.10'
     steps:
       - name: Checkout Repository and Submodules
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -41,6 +39,24 @@ jobs:
         uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
         with:
           cache-disabled: true
+
+      # Read only: builds of master save it (build.yml).
+      # Keep the path list identical to build.yml and pullrequest.yml, or the restore
+      # misses without an error.
+      - name: Restore downloaded dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/*
+            !~/.gradle/caches/build-cache-1
+          key: gradle-${{ hashFiles('gradle/**', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: gradle-
+
+      - name: Read the coverage floor
+        run: |
+          floor=$(jq -er '.line_coverage_floor' .coverage-thresholds.json)
+          echo "LINE_COVERAGE_FLOOR=$floor" >> "$GITHUB_ENV"
 
       - name: Write the coverage init script
         run: |
@@ -66,7 +82,7 @@ jobs:
                               limit {
                                   counter = 'LINE'
                                   value = 'COVEREDRATIO'
-                                  minimum = new BigDecimal(System.getenv('MINIMUM_LINE_COVERAGE'))
+                                  minimum = new BigDecimal(System.getenv('LINE_COVERAGE_FLOOR')).movePointLeft(2)
                               }
                           }
                       }
@@ -92,3 +108,16 @@ jobs:
 
       - name: Enforce the coverage floor
         run: ./gradlew --init-script "$RUNNER_TEMP/coverage.init.gradle" :shared:jacocoTestCoverageVerification
+
+      # A floor far below the real figure lets that much testing disappear
+      # unnoticed. Two points of room, so not every new test has to edit it.
+      - name: Fail when the floor has fallen behind
+        run: |
+          awk -F, -v floor="$LINE_COVERAGE_FLOOR" 'NR > 1 { missed += $8; covered += $9 }
+            END {
+              measured = int(100 * covered / (missed + covered))
+              if (measured > floor + 2) {
+                printf "::error file=.coverage-thresholds.json::Line coverage is %d%%, more than 2 points above the %d%% floor. Set line_coverage_floor to %d.\n", measured, floor, measured
+                exit 1
+              }
+            }' shared/build/reports/jacoco/test/jacocoTestReport.csv

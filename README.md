@@ -47,6 +47,16 @@ It exists to try one thing: letting Bedrock players see animated characters that
 
 This is an experiment. It may not work, and nothing here is ready for a real server.
 
+### Latest test build
+
+The newest build of this fork's `master` branch that passed CI is published as the [`test-build` prerelease](https://github.com/Danathar/Hydraulic/releases/tag/test-build). It is for testing, not a release, and it is replaced as newer builds pass. It has three files:
+
+- `hydraulic-fabric.jar`: the Hydraulic mod for Fabric.
+- `hydraulic-test-mod-fabric.jar`: the [test mod](test/README.md).
+- `build.json`: the commit and the run the build came from, and the SHA-256 checksum of both jars.
+
+`build.json` is uploaded last. Until it is replaced, its checksums do not match the new jars, so if they do not match, wait and download again.
+
 ## Maintained with Hive (ACMM L6)
 
 Maintenance is assisted by [Hive](https://github.com/hivecommons/hive), which runs a fleet of AI agents against this repo at ACMM level 6 (Autonomous). Upstream `GeyserMC/Hydraulic` is not managed by Hive.

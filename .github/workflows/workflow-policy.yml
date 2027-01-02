@@ -1,0 +1,28 @@
+name: Workflow policy
+
+# Fails when a workflow breaks one of the two rules in
+# .github/policies/check_workflows.py.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  # Not named "build": that name is the required check for pull requests.
+  workflow-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Test the check
+        run: python3 -B -m unittest discover -s .github/policies -v
+
+      - name: Check the workflows
+        run: python3 -B .github/policies/check_workflows.py

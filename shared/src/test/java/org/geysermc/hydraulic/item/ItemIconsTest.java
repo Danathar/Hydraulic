@@ -30,8 +30,16 @@ class ItemIconsTest {
     }
 
     @Test
+    void layerOverColouredLayerMixesEachChannel() throws IOException {
+        // Half white over a colour that differs per channel: each ends up halfway to white
+        assertEquals(0xFF90A0B0, bake(List.of(0xFF204060, 0x80FFFFFF)));
+    }
+
+    @Test
     void tintMultipliesTheLayer() throws IOException {
         assertEquals(0xFF79C05A, bake(List.of(0xFFFFFFFF), 0x79C05A));
+        // White alone can't tell a multiplied layer from one replaced by the tint
+        assertEquals(0xFF3C300B, bake(List.of(0xFF804020), 0x79C05A));
     }
 
     // Bakes 1x1 layers of the given ARGB colours and returns the resulting pixel

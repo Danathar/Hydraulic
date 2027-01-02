@@ -1,0 +1,4 @@
+{
+  "line_coverage_floor": 35,
+  "note": "Percent of lines in shared/src/main that the unit tests must run. Read by .github/workflows/coverage.yml. The floor is the measured value rounded down; raise it when coverage rises, never lower it to get a change through."
+}

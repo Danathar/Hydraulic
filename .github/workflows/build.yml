@@ -3,6 +3,7 @@ name: Build
 on:
   workflow_dispatch:
   push:
+    branches: [master]
     paths-ignore:
       - '.github/ISSUE_TEMPLATE/*.yml'
       - '.github/actions/pullrequest.yml'
@@ -17,11 +18,26 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Setup Gradle
         uses: GeyserMC/actions/setup-gradle-composite@e4d4a9d33249b7303094470d4a1e49a6fa6643d4 # master-48
         with:
           setup-java_java-version: 25
+
+      # Saved by builds of master, read by pull request builds and Coverage.
+      # Without it each build downloads everything again, and one refused
+      # download fails it. Task results (build-cache-1) stay out, so the tests
+      # always run.
+      - name: Restore downloaded dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/*
+            !~/.gradle/caches/build-cache-1
+          key: gradle-${{ hashFiles('gradle/**', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: gradle-
 
       - name: Build Hydraulic
         run: ./gradlew build

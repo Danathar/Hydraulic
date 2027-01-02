@@ -80,6 +80,10 @@ public final class GeckoLibPack {
 
         Scripts scripts = new Scripts();
         scripts.animate(animate);
+        if (!entity.rotations().isEmpty()) {
+            smooth(entity, scripts);
+        }
+
         description.scripts(scripts);
 
         ClientEntity clientEntity = new ClientEntity();
@@ -125,6 +129,59 @@ public final class GeckoLibPack {
     @NotNull
     static String rotationProperty(@NotNull Identifier id, int index) {
         return property(id, "live_" + index);
+    }
+
+    // Names a variable the client keeps for each entity while smoothing a live rotation
+    @NotNull
+    private static String rotationVariable(int index, @NotNull String name) {
+        return "v.hyd_live_" + index + "_" + name;
+    }
+
+    /**
+     * Writes the scripts that turn live rotations smoothly, as the server sends angles once a tick but the client draws
+     * more often.
+     * <p>
+     * Each angle is reached two ticks after it arrives, passing through the one before it on the way. That leaves a tick
+     * to spare when an update is late. When it was used up, the way to the new angle is halved instead, so that the bone
+     * keeps its speed while catching up. Every difference is taken the short way around.
+     */
+    private static void smooth(@NotNull GeckoLibEntity entity, @NotNull Scripts scripts) {
+        List<String> initialize = new ArrayList<>();
+        List<String> preAnimation = new ArrayList<>();
+        for (int i = 0; i < entity.rotations().size(); i++) {
+            String sent = "query.property('" + rotationProperty(entity.id(), i) + "')";
+            String angle = rotationVariable(i, "angle");
+            String from = rotationVariable(i, "from");
+            String next = rotationVariable(i, "next");
+            String last = rotationVariable(i, "last");
+            String ticks = rotationVariable(i, "ticks");
+            for (String variable : List.of(angle, from, next, last)) {
+                initialize.add(variable + " = 0;");
+            }
+
+            initialize.add(ticks + " = 2;");
+
+            // Where the bone is this frame, turning to the next angle for a tick and then to the last for another
+            preAnimation.add(ticks + " = math.min(" + ticks + " + query.delta_time * 20, 2);");
+            preAnimation.add(angle + " = math.min_angle((" + ticks + " < 1) ? (" + turn(from, next, ticks) + ") : ("
+                    + turn(next, last, "(" + ticks + " - 1)") + "));");
+
+            // When another angle has arrived, start again from there
+            String changed = "(" + sent + " != " + last + ")";
+            String halfway = "(" + turn(angle, sent, "0.5") + ")";
+            preAnimation.add(next + " = " + changed + " ? (" + turn(last, halfway, "math.max(" + ticks + " - 1, 0)") + ") : " + next + ";");
+            preAnimation.add(from + " = " + changed + " ? " + angle + " : " + from + ";");
+            preAnimation.add(ticks + " = " + changed + " ? 0 : " + ticks + ";");
+            preAnimation.add(last + " = " + sent + ";");
+        }
+
+        scripts.initialize(initialize.toArray(String[]::new));
+        scripts.preAnimation(preAnimation.toArray(String[]::new));
+    }
+
+    @NotNull
+    private static String turn(@NotNull String from, @NotNull String to, @NotNull String progress) {
+        return from + " + math.min_angle(" + to + " - " + from + ") * " + progress;
     }
 
     // Writes a render controller picking the model and texture from what the server sends, unless there's only one of each
@@ -261,7 +318,7 @@ public final class GeckoLibPack {
                 }
 
                 bones.getAsJsonObject(boneName).getAsJsonArray("rotation")
-                        .set(rotation.axis(), new JsonPrimitive("query.property('" + rotationProperty(entity.id(), i) + "')"));
+                        .set(rotation.axis(), new JsonPrimitive(rotationVariable(i, "angle")));
             }
 
             JsonObject live = new JsonObject();

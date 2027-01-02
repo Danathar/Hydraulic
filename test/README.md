@@ -19,3 +19,16 @@ The puppet is a GeckoLib entity with no animations. The server works out the ang
    ```
 
    The first makes the arm swing twice as far and leaves the jaw alone. The second closes the jaw and leaves the arm moving.
+
+### What smooth movement looks like
+Watch from a few blocks away on a Bedrock device, first with the default settings and then with `ArmSwing` at 90.
+
+- The arm glides from one end of its swing to the other, slows down at each end and turns back. One swing forward and back takes about three seconds. You should not see it tick from one angle to the next like the second hand of a clock.
+- With `ArmSwing` at 90 the arm swings until it is level, both in front of the puppet and behind it.
+- The jaw opens downward at the front, and opens and closes about three times in two seconds, at its own speed. It turns around quickly when it closes, which is how it is meant to move.
+- On a bad connection a part may pause or slow down for a moment. It should then carry on from where it stopped, without jumping or spinning all the way around.
+- When you join or walk up to the puppet, its parts may start in their resting position. They should turn to the right angle almost at once and then move as above.
+
+Bedrock players see each angle about a tenth of a second after the server works it out. Changing `ArmSwing` or `JawOpen` in the middle of a swing moves the part quickly to its new place, because the server's own angle jumps.
+
+If it looks wrong, say which part it was, what it did, and which device you used. A screen recording helps most.

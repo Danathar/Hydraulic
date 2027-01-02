@@ -1,0 +1,9 @@
+# Offers newer versions of the actions the workflows pin. On a fork this also
+# needs "Dependabot version updates" switched on in the repository settings.
+# Gradle dependencies are left to upstream syncs.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

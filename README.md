@@ -51,7 +51,7 @@ This is an experiment. It may not work, and nothing here is ready for a real ser
 
 Maintenance is assisted by [Hive](https://github.com/hivecommons/hive), which runs a fleet of AI agents against this repo at ACMM level 6 (Autonomous). Upstream `GeyserMC/Hydraulic` is not managed by Hive.
 
-**What L6 permits:** Agents file issues and open pull requests. Pull requests that are not outreach auto-merge once the required checks pass. Outreach pull requests stay held for a human.
+**What L6 permits:** Agents file issues and open pull requests. Pull requests that are not outreach auto-merge once the required checks pass. Outreach pull requests stay held for a human, and [major action updates](CONTRIBUTING.md#action-updates) wait for a person.
 
 **What the checks do not prove:** They show that the code builds. Whether a character looks and moves correctly can only be judged by joining from a real Bedrock device, so merged does not mean tested in the game.
 

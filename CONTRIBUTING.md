@@ -20,6 +20,13 @@ You need a Java 25 JDK. See [Project Setup](README.md#project-setup).
 
 A passing build shows that the code builds and its tests pass. It does not show that something looks or moves correctly on a Bedrock device, so say what you checked in game.
 
+## Action updates
+
+[Renovate](renovate.json) updates the GitHub Actions the workflows use. It does not update the Gradle dependencies, which come from GeyserMC.
+
+- Routine updates arrive in one pull request a week, after a 3-day wait. It carries the `hive-review` label, and Hive may merge it after checks and review.
+- A major update has no label and waits for a person. This includes a new `GeyserMC/actions` release such as `master-49`.
+
 ## Related
 
 - [Review rubric](docs/review-rubric.md)

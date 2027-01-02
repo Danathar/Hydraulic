@@ -53,12 +53,28 @@ jobs:
       - name: Replace the download
         run: |
           cat > notes.md <<NOTES
-          The newest good build of this fork's \`master\` branch, replaced on every build. It is for testing, not a release. Official Hydraulic builds come from [GeyserMC](https://github.com/GeyserMC/Hydraulic).
+          The newest good build of this fork's \`master\` branch, replaced as newer builds pass. It is for testing, not a release. Official Hydraulic builds come from [GeyserMC](https://github.com/GeyserMC/Hydraulic).
 
           Built from commit $COMMIT by https://github.com/$GH_REPO/actions/runs/$RUN_ID
           NOTES
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          # Builds can finish out of order, so never go back to an older commit.
+          # The tag records what was last published, and can outlive its release.
+          # A failed API call stops the step; a missing tag gives an empty answer.
+          published=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          if [ -n "$published" ]; then
+            order=$(gh api "repos/$GH_REPO/compare/$published...$COMMIT" --jq .status)
+            if [ "$order" = behind ]; then
+              echo "The tag already holds the newer commit $published; leaving the download."
+              exit 0
+            fi
+            # Also needed without a release: create reuses a tag and ignores --target.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$COMMIT" -F force=true > /dev/null
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            if [ -z "$published" ]; then
+              echo "::error::The $TAG release exists but its tag does not. Delete the release, then re-run this job."
+              exit 1
+            fi
             gh release edit "$TAG" --prerelease --title "Latest test build" --notes-file notes.md
           else
             gh release create "$TAG" --target "$COMMIT" --prerelease --title "Latest test build" --notes-file notes.md

@@ -102,6 +102,14 @@ class ValueEvaluatorTest {
     }
 
     @Test
+    void arrayElementsAreRead() {
+        assertEquals(2.5f, evaluate(new Value.Operation(Operator.INDEX, List.of(field("legs"), Value.literal(1)))));
+        // Computed indices are doubles
+        Value computed = new Value.Operation(Operator.SUBTRACT, List.of(Value.literal(2), Value.literal(1)));
+        assertEquals("tail", evaluate(new Value.Operation(Operator.INDEX, List.of(field("parts"), computed))));
+    }
+
+    @Test
     void privateAndInheritedMethodsAreCalled() {
         assertEquals(24, evaluate(call("doubleAge")));
         assertEquals(20f, evaluate(call("getHealth")));
@@ -172,6 +180,8 @@ class ValueEvaluatorTest {
     static final class Creature extends Living {
         private final int age = Integer.parseInt("12");
         private final Mood mood = Mood.ANGRY;
+        private final float[] legs = {1.5f, 2.5f};
+        private final String[] parts = {"head", "tail"};
 
         private int doubleAge() {
             return this.age * 2;

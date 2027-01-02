@@ -107,6 +107,11 @@ public final class ValueEvaluator {
         }
 
         Object b = this.evaluate(operands.get(1), subject);
+        if (operator == Value.Operator.INDEX) {
+            // The array isn't a number, so this comes before both operands are taken as one
+            return java.lang.reflect.Array.get(a, (int) number(b));
+        }
+
         if ((operator == Value.Operator.EQUAL || operator == Value.Operator.NOT_EQUAL) && !(isNumber(a) && isNumber(b))) {
             return (a == b) == (operator == Value.Operator.EQUAL);
         }
@@ -132,7 +137,6 @@ public final class ValueEvaluator {
             case SHIFT_LEFT -> (double) ((long) x << (long) y);
             case SHIFT_RIGHT -> (double) ((long) x >> (long) y);
             case UNSIGNED_SHIFT_RIGHT -> (double) ((long) x >>> (long) y);
-            case INDEX -> java.lang.reflect.Array.get(a, (int) y);
             default -> throw new UnsupportedOperationException(operator.name());
         };
     }

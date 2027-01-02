@@ -26,6 +26,7 @@ A passing build shows that the code builds and its tests pass. It does not show 
 
 - Routine updates arrive in one pull request a week, after a 3-day wait. It carries the `hive-review` label, and Hive may merge it after checks and review.
 - A major update has no label and waits for a person. This includes a new `GeyserMC/actions` release such as `master-49`.
+- A digest update, where a tag already in use now points at a different commit, also has no label and waits for a person. The 3-day wait does not delay it.
 
 ## Related
 

@@ -15,7 +15,7 @@ As described in the [README](README.md#maintained-with-hive-acmm-l6), [Hive](htt
 
 - Outreach pull requests are held for a human.
 - A person merges pull requests that change the paths listed above.
-- [Major action updates](CONTRIBUTING.md#action-updates) from Renovate wait for a person.
+- [Major and moved-tag action updates](CONTRIBUTING.md#action-updates) from Renovate wait for a person.
 - Other pull requests auto-merge once the required checks pass. No approving review is required, so a merged change may not have been read by a person.
 - A passing build does not mean a change was tested in the game.
 

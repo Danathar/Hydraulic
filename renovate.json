@@ -28,8 +28,7 @@
       ],
       "matchUpdateTypes": [
         "minor",
-        "patch",
-        "digest"
+        "patch"
       ],
       "groupName": "GitHub Actions",
       "minimumReleaseAge": "3 days",
@@ -38,12 +37,13 @@
       ]
     },
     {
-      "description": "Major updates get no hive-review label, so a person decides on them.",
+      "description": "Major and digest updates get no hive-review label, so a person decides on them. A digest update means a tag in use was moved to another commit, and the three-day wait does not count from that move.",
       "matchManagers": [
         "github-actions"
       ],
       "matchUpdateTypes": [
-        "major"
+        "major",
+        "digest"
       ],
       "minimumReleaseAge": "3 days",
       "labels": []

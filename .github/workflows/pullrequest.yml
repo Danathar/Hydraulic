@@ -22,6 +22,8 @@ jobs:
           setup-gradle_cache-read-only: true
 
       # Read only: builds of master save it (build.yml).
+      # Keep the path list identical to build.yml and coverage.yml, or the restore
+      # misses without an error.
       - name: Restore downloaded dependencies
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

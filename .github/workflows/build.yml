@@ -28,7 +28,8 @@ jobs:
       # Saved by builds of master, read by pull request builds and Coverage.
       # Without it each build downloads everything again, and one refused
       # download fails it. Task results (build-cache-1) stay out, so the tests
-      # always run.
+      # always run. The path list is repeated in pullrequest.yml and coverage.yml;
+      # keep all three identical, or their restores miss without an error.
       - name: Restore downloaded dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

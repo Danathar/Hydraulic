@@ -1,0 +1,94 @@
+name: Coverage
+
+# Runs the unit tests of the shared module with JaCoCo and fails when line
+# coverage falls below the floor. JaCoCo is added by an init script written
+# here, so the Gradle build files stay as they are.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Not named "build": that name is the required check for pull requests.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A floor against large losses, not a target. Raise it as tests are added.
+      MINIMUM_LINE_COVERAGE: '0.10'
+    steps:
+      - name: Checkout Repository and Submodules
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520 # v5.4.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+        with:
+          cache-disabled: true
+
+      - name: Write the coverage init script
+        run: |
+          cat > "$RUNNER_TEMP/coverage.init.gradle" <<'GRADLE'
+          allprojects { p ->
+              if (p.path != ':shared') {
+                  return
+              }
+              p.pluginManager.withPlugin('java') {
+                  p.pluginManager.apply('jacoco')
+                  p.jacoco.toolVersion = '0.8.14'
+                  p.tasks.named('jacocoTestReport') {
+                      dependsOn 'test'
+                      reports {
+                          xml.required = true
+                          csv.required = true
+                      }
+                  }
+                  p.tasks.named('jacocoTestCoverageVerification') {
+                      dependsOn 'test'
+                      violationRules {
+                          rule {
+                              limit {
+                                  counter = 'LINE'
+                                  value = 'COVEREDRATIO'
+                                  minimum = new BigDecimal(System.getenv('MINIMUM_LINE_COVERAGE'))
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Test and measure coverage
+        run: ./gradlew --init-script "$RUNNER_TEMP/coverage.init.gradle" :shared:jacocoTestReport
+
+      # JaCoCo skips its tasks, and so passes, when no coverage data was
+      # written. A missing report has to fail here.
+      - name: Show line coverage
+        run: |
+          report=shared/build/reports/jacoco/test/jacocoTestReport.csv
+          test -s "$report"
+          awk -F, 'NR > 1 { missed += $8; covered += $9 }
+            END {
+              if (missed + covered == 0) exit 1
+              printf "Line coverage of shared: %.2f%% (%d of %d lines)\n", 100 * covered / (missed + covered), covered, missed + covered
+            }' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce the coverage floor
+        run: ./gradlew --init-script "$RUNNER_TEMP/coverage.init.gradle" :shared:jacocoTestCoverageVerification

@@ -1,6 +1,9 @@
 package org.geysermc.hydraulic.item;
 
+import net.kyori.adventure.key.Key;
 import org.junit.jupiter.api.Test;
+import team.unnamed.creative.item.ItemModel;
+import team.unnamed.creative.item.property.ItemBooleanProperty;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -11,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class ItemIconsTest {
     @Test
@@ -40,6 +44,14 @@ class ItemIconsTest {
         assertEquals(0xFF79C05A, bake(List.of(0xFFFFFFFF), 0x79C05A));
         // White alone can't tell a multiplied layer from one replaced by the tint
         assertEquals(0xFF3C300B, bake(List.of(0xFF804020), 0x79C05A));
+    }
+
+    @Test
+    void conditionalItemShowsItsModelAtRest() {
+        ItemModel broken = ItemModel.reference(Key.key("test:item/glider_broken"));
+        ItemModel whole = ItemModel.reference(Key.key("test:item/glider"));
+
+        assertSame(whole, ItemIcons.atRest(ItemModel.conditional(ItemBooleanProperty.broken(), broken, whole)));
     }
 
     // Bakes 1x1 layers of the given ARGB colours and returns the resulting pixel

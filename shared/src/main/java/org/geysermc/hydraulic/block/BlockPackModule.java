@@ -74,7 +74,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
@@ -585,49 +584,10 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     continue;
                 }
 
-                List<Condition> conditions = new ArrayList<>();
-                BiFunction<Boolean, Boolean, Boolean> comparator = (a, b) -> false;
-                if (selector.condition() instanceof Condition.And andCondition) {
-                    conditions.addAll(andCondition.conditions());
-                    comparator = Boolean::logicalAnd;
-                } else if (selector.condition() instanceof Condition.Or orCondition) {
-                    conditions.addAll(orCondition.conditions());
-                    comparator = Boolean::logicalOr;
-                } else if (selector.condition() instanceof Condition.Match) {
-                    conditions.add(selector.condition());
-                }
-
-                boolean first = true;
-                boolean result = true;
-                for (Condition condition : conditions) {
-                    if (!(condition instanceof Condition.Match match)) {
-                        context.logger().warn("Non match condition found in {}", blockLocation);
-                        continue;
-                    }
-
-                    Property<?> foundProperty = null;
-                    for (Property<?> property : state.getProperties()) {
-                        if (property.getName().equals(match.key())) {
-                            foundProperty = property;
-                            break;
-                        }
-                    }
-
-                    if (foundProperty == null) {
-                        result = false;
-                        continue;
-                    }
-
-                    boolean test = valueName(state, foundProperty).equals(match.value().toString());
-                    if (!first) {
-                        result = comparator.apply(result, test);
-                    } else {
-                        result = test;
-                        first = false;
-                    }
-                }
-
-                if (result) {
+                if (matches(selector.condition(), name -> {
+                    Property<?> property = state.getBlock().getStateDefinition().getProperty(name);
+                    return property == null ? null : valueName(state, property);
+                })) {
                     multiVariant = selector.variant();
                     break;
                 }
@@ -659,6 +619,38 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         return null;
+    }
+
+    /**
+     * Checks a multipart condition the way Java Edition does: nested groups, {@code a|b} lists and {@code !a} terms.
+     *
+     * @param condition the condition of a multipart selector
+     * @param values gets the value of a block state property by name, or null if the state has no such property
+     * @return whether the condition matches
+     */
+    static boolean matches(@NotNull Condition condition, @NotNull Function<String, @Nullable String> values) {
+        if (condition instanceof Condition.And and) {
+            return and.conditions().stream().allMatch(child -> matches(child, values));
+        }
+        if (condition instanceof Condition.Or or) {
+            return or.conditions().stream().anyMatch(child -> matches(child, values));
+        }
+        if (!(condition instanceof Condition.Match match)) {
+            return true; // Condition.NONE
+        }
+
+        String value = values.apply(match.key());
+        if (value == null) {
+            return false;
+        }
+
+        for (String term : match.value().toString().split("\\|")) {
+            boolean negated = term.startsWith("!");
+            if ((negated ? term.substring(1) : term).equals(value) != negated) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static MultiVariant matchState(@NotNull BlockState state, @NotNull Map<String, MultiVariant> variants) {

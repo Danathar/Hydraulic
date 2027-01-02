@@ -10,6 +10,9 @@ import org.geysermc.conduit.VirtualMachineFactory;
 import org.geysermc.hydraulic.entity.CustomEntity;
 import org.geysermc.hydraulic.entity.JavaEntityModel;
 import org.geysermc.hydraulic.entity.TestMod;
+import org.geysermc.pack.bedrock.resource.animations.ActorAnimation;
+import org.geysermc.pack.bedrock.resource.animations.actoranimation.Animations;
+import org.geysermc.pack.bedrock.resource.animations.actoranimation.animations.Bones;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -19,9 +22,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AnimationCompilerTest {
@@ -53,7 +60,7 @@ class AnimationCompilerTest {
             BoneMap bones = BoneMap.of(constructor, entity.model());
             AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation." + entity.id().getPath(), setupAnim, bones,
                 entity.model().scale(), RenderStateQueries::query, LoggerFactory.getLogger("test"));
-            compiled.put(entity.id().getPath(), new Compiled(animation, bones));
+            compiled.put(entity.id().getPath(), new Compiled(animation, bones, entity.animation()));
         }
     }
 
@@ -109,6 +116,98 @@ class AnimationCompilerTest {
         int total = checked;
         assertTrue(total > 1000, () -> "only checked " + total);
         assertTrue(mismatches.isEmpty(), () -> mismatches.size() + " mismatches, first: " + mismatches.subList(0, Math.min(5, mismatches.size())));
+    }
+
+    @Test
+    void animationFileHoldsEveryChannelAndKeyframeAnimation() {
+        for (String entity : List.of("critter", "golem")) {
+            AnimationCompiler.CompiledAnimation animation = compiled.get(entity).scanned();
+            assertNotNull(animation, entity);
+            ActorAnimation file = animation.toAnimation();
+            assertEquals("1.8.0", file.formatVersion());
+
+            Set<String> names = animation.keyframes().stream()
+                .map(AnimationCompiler.KeyframeAnimation::name)
+                .collect(Collectors.toSet());
+            if (!animation.channels().isEmpty()) {
+                names.add(animation.name());
+            }
+            assertEquals(names, file.animations().keySet());
+
+            for (AnimationCompiler.KeyframeAnimation keyframe : animation.keyframes()) {
+                Animations written = file.animations().get(keyframe.name());
+                assertSame(keyframe.animation(), written);
+                assertEquals(Boolean.TRUE, written.loop(), keyframe.name());
+                assertTrue(!written.bones().isEmpty(), keyframe.name());
+            }
+
+            if (animation.channels().isEmpty()) {
+                continue;
+            }
+
+            Animations main = file.animations().get(animation.name());
+            assertEquals(Boolean.TRUE, main.loop());
+            assertEquals(animation.channels().stream().map(AnimationCompiler.Channel::bone).collect(Collectors.toSet()),
+                main.bones().keySet());
+            for (AnimationCompiler.Channel channel : animation.channels()) {
+                Bones bone = main.bones().get(channel.bone());
+                String[] written = switch (channel.kind()) {
+                    case ROTATION -> bone.rotation().get("0.0").post();
+                    case POSITION -> bone.position().get("0.0").post();
+                    case SCALE -> bone.scale().get("0.0").post();
+                };
+                assertArrayEquals(channel.molang(), written, channel.bone() + " " + channel.kind());
+            }
+        }
+
+        // The loops above check nothing unless the test mod still has both sorts of animation
+        assertTrue(!compiled.get("critter").scanned().channels().isEmpty());
+        assertEquals(2, compiled.get("golem").scanned().keyframes().size());
+    }
+
+    @Test
+    void oneOffAnimationsStartWhenTheirStateChanges() {
+        AnimationCompiler.CompiledAnimation golem = compiled.get("golem").scanned();
+        assertNotNull(golem);
+        AnimationCompiler.KeyframeAnimation wave = golem.keyframes().stream()
+            .filter(keyframe -> keyframe.name().endsWith(".wave_animation"))
+            .findFirst().orElseThrow(() -> new AssertionError(golem.keyframes()));
+
+        // The property holds the tick the wave started on, or -1 while it isn't playing
+        Map<String, Double> properties = new HashMap<>();
+        double[] lifeTime = {0};
+        MoRuntime runtime = MoJava.createRuntime();
+        runtime.getEnvironment().query.addDoubleFunction("property", params -> properties.getOrDefault(params.getString(0), 0.0));
+        runtime.getEnvironment().query.addDoubleFunction("life_time", _ -> lifeTime[0]);
+        runtime.getEnvironment().query.addDoubleFunction("modified_distance_moved", _ -> 0.0);
+        runtime.getEnvironment().query.addDoubleFunction("modified_move_speed", _ -> 0.0);
+        for (String statement : golem.initialize()) {
+            runtime.execute(MoJava.parse(statement));
+        }
+
+        // Each row is the property, query.life_time, and the weight and time the wave should then have.
+        // A time of -1 isn't checked, as nothing is drawn. Starting on tick 0 must count as a change too.
+        double[][] frames = {
+            {0, 5.25, 1, 0},
+            {0, 5.5, 1, 0.25},
+            {0, 6.0, 1, 0.75},
+            {-1, 7.0, 0, -1},
+            {200, 10.25, 1, 0},
+            {200, 10.75, 1, 0.5}
+        };
+        for (double[] frame : frames) {
+            properties.put("hydraulic_test_mod:wave_animation_state", frame[0]);
+            lifeTime[0] = frame[1];
+            for (String statement : golem.preAnimation()) {
+                runtime.execute(MoJava.parse(statement));
+            }
+
+            String at = "at " + frame[1];
+            assertEquals(frame[2], runtime.execute(MoJava.parse(wave.weight())).asDouble(), 0.001, at);
+            if (frame[3] >= 0) {
+                assertEquals(frame[3], runtime.execute(MoJava.parse(wave.time())).asDouble(), 0.001, at);
+            }
+        }
     }
 
     private static Map<String, Double> sample(Random random) {
@@ -215,6 +314,11 @@ class AnimationCompilerTest {
         };
     }
 
-    private record Compiled(AnimationCompiler.CompiledAnimation animation, BoneMap bones) {
+    /**
+     * @param animation compiled with only the vanilla queries, so that every value can be checked against Java
+     * @param scanned compiled as the scanner does for a server, which can also send entity properties
+     */
+    private record Compiled(AnimationCompiler.CompiledAnimation animation, BoneMap bones,
+                            AnimationCompiler.CompiledAnimation scanned) {
     }
 }

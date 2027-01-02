@@ -27,12 +27,25 @@ class ImageUtilTest {
         assertEquals(ImageUtil.Transparency.TRANSLUCENT, transparency(BufferedImage.TYPE_INT_ARGB, 0x80336699, 0x80336699));
     }
 
+    @Test
+    void fewSemiTransparentPixelsStayCutout() throws IOException {
+        // Soft edges: 8 of the 64 visible pixels, below the quarter that makes a texture translucent
+        assertEquals(ImageUtil.Transparency.CUTOUT, transparency(BufferedImage.TYPE_INT_ARGB, 0x80336699, 0xFF336699, 1));
+        // Exactly a quarter is enough
+        assertEquals(ImageUtil.Transparency.TRANSLUCENT, transparency(BufferedImage.TYPE_INT_ARGB, 0x80336699, 0xFF336699, 2));
+    }
+
     // 8x8 image: the first 3 rows use the first colour, the rest the second
     private static ImageUtil.Transparency transparency(int type, int first, int second) throws IOException {
+        return transparency(type, first, second, 3);
+    }
+
+    // 8x8 image: the given number of rows use the first colour, the rest the second
+    private static ImageUtil.Transparency transparency(int type, int first, int second, int rows) throws IOException {
         BufferedImage image = new BufferedImage(8, 8, type);
         for (int y = 0; y < 8; y++) {
             for (int x = 0; x < 8; x++) {
-                image.setRGB(x, y, y < 3 ? first : second);
+                image.setRGB(x, y, y < rows ? first : second);
             }
         }
 

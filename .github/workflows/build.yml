@@ -11,12 +11,15 @@ on:
       - 'LICENSE'
       - 'README.md'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Setup Gradle
-        uses: GeyserMC/actions/setup-gradle-composite@master
+        uses: GeyserMC/actions/setup-gradle-composite@e4d4a9d33249b7303094470d4a1e49a6fa6643d4 # master-48
         with:
           setup-java_java-version: 25
 
@@ -24,7 +27,7 @@ jobs:
         run: ./gradlew build
 
       - name: Archive Artifacts
-        uses: GeyserMC/actions/upload-multi-artifact@master
+        uses: GeyserMC/actions/upload-multi-artifact@e4d4a9d33249b7303094470d4a1e49a6fa6643d4 # master-48
         if: success()
         with:
           artifacts: | 
@@ -41,7 +44,7 @@ jobs:
 
       - name: Get Release Metadata
         if: ${{ success() && github.repository == 'GeyserMC/Hydraulic' && github.ref_name == 'master' }}
-        uses: GeyserMC/actions/release@master
+        uses: GeyserMC/actions/release@e4d4a9d33249b7303094470d4a1e49a6fa6643d4 # master-48
         id: metadata
         with:
           appID: ${{ secrets.RELEASE_APP_ID }}
@@ -56,7 +59,7 @@ jobs:
 
       - name: Publish to Downloads API
         if: ${{ success() && github.repository == 'GeyserMC/Hydraulic' && github.ref_name == 'master' }}
-        uses: GeyserMC/actions/upload-release@master
+        uses: GeyserMC/actions/upload-release@e4d4a9d33249b7303094470d4a1e49a6fa6643d4 # master-48
         with:
           username: ${{ vars.DOWNLOADS_USERNAME }}
           privateKey: ${{ secrets.DOWNLOADS_PRIVATE_KEY }}
@@ -69,7 +72,7 @@ jobs:
 
       - name: Notify Discord
         if: ${{ (success() || failure()) && github.repository == 'GeyserMC/Hydraulic' }}
-        uses: GeyserMC/actions/notify-discord@master
+        uses: GeyserMC/actions/notify-discord@e4d4a9d33249b7303094470d4a1e49a6fa6643d4 # master-48
         with:
           discordWebhook: ${{ secrets.DISCORD_WEBHOOK }}
           status: ${{ job.status }}

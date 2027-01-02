@@ -197,23 +197,48 @@ public class PackManager {
             }
         });
 
-        try {
+        return writePack(mod.id(), packPath, () -> {
             for (final Path root : mod.roots()) {
                 converter.input(root, false).convert();
             }
+        }, converter::pack);
+    }
+
+    /**
+     * Converts and exports a pack, replacing any pack left at {@code packPath} by an earlier start.
+     *
+     * @param modId the ID of the mod being converted
+     * @param packPath the path of the generated pack, which is deleted first
+     * @param convert reads the mod into the pack
+     * @param export writes the pack to {@code packPath}, or nothing if the pack is empty
+     * @return {@code true} if a pack was written by this call, {@code false} otherwise
+     */
+    static boolean writePack(@NotNull String modId, @NotNull Path packPath, @NotNull PackStep convert, @NotNull PackStep export) {
+        try {
+            // A pack left from an earlier start must not count as the result of this conversion
+            Files.deleteIfExists(packPath);
+            convert.run();
         } catch (IOException ex) {
-            LOGGER.error("Failed to convert mod {} to pack", mod.id(), ex);
+            LOGGER.error("Failed to convert mod {} to pack", modId, ex);
             return false;
         }
 
         // Now export the pack
         try {
-            converter.pack();
+            export.run();
         } catch (IOException ex) {
-            LOGGER.error("Failed to export pack for mod {}", mod.id(), ex);
+            LOGGER.error("Failed to export pack for mod {}", modId, ex);
         }
 
         return Files.exists(packPath);
+    }
+
+    /**
+     * A step of writing a pack.
+     */
+    @FunctionalInterface
+    interface PackStep {
+        void run() throws IOException;
     }
 
     private void callEvents(@NotNull Event event) {
